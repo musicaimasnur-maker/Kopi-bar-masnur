@@ -1814,13 +1814,32 @@ export class BaristaEngine {
     const L = this.getLayout();
     const M = this.getMachineMetrics(L);
 
+    const isNarrow = L.w < 768;
+    const safeTop = isNarrow ? 148 : 112;
+    const safeBottom = L.h - (isNarrow ? 124 : 96);
+    const badgeReserveTop = isNarrow ? 66 : 0;
+    const availZoomTop = safeTop + badgeReserveTop;
+    const availZoomH = Math.max(160, safeBottom - availZoomTop);
+
+    // Frame full front-facing espresso machine: top analog gauges (Steam/Bar) + LCD + grouphead + stream + crema cup + scale
+    const focusTop = L.counterY - 210 * L.scale;
+    const focusBottom = L.counterY - 2 * L.scale;
+    const focusH = Math.max(100, focusBottom - focusTop);
+    const focusW = 204 * L.scale;
+
+    const fitScaleY = (availZoomH * 0.90) / focusH;
+    const fitScaleX = (L.w * (isNarrow ? 0.88 : 0.50)) / focusW;
+    const targetZoomScale = Math.max(1.12, Math.min(isNarrow ? 2.05 : 1.72, Math.min(fitScaleY, fitScaleX)));
+
     const zRaw = this.extractZoom;
     const zEase = zRaw < 0.5 ? 2 * zRaw * zRaw : 1 - Math.pow(-2 * zRaw + 2, 2) / 2;
-    const zScale = 1 + 1.38 * zEase;
+    const zScale = 1 + (targetZoomScale - 1) * zEase;
     const pivotX = M.spoutX;
-    const pivotY = (M.spoutY + M.trayY) * 0.52;
-    const screenPivotX = pivotX * (1 - zEase) + (L.w * 0.46) * zEase;
-    const screenPivotY = pivotY * (1 - zEase) + (L.h * 0.47) * zEase;
+    const pivotY = (focusTop + focusBottom) * 0.5;
+    const targetScreenX = isNarrow ? L.w * 0.5 : L.w * 0.42;
+    const targetScreenY = availZoomTop + availZoomH * 0.5;
+    const screenPivotX = pivotX * (1 - zEase) + targetScreenX * zEase;
+    const screenPivotY = pivotY * (1 - zEase) + targetScreenY * zEase;
 
     const toScreenX = (wx: number) => (wx - pivotX) * zScale + screenPivotX;
     const toScreenY = (wy: number) => (wy - pivotY) * zScale + screenPivotY;
@@ -1832,7 +1851,7 @@ export class BaristaEngine {
       ctx.translate(sx, sy);
     }
 
-    // Apply smooth cinematic dolly zoom centered on spout, espresso stream, cup & crema
+    // Apply smooth cinematic dolly zoom framing gauges, LCD, grouphead, espresso stream, cup & crema
     ctx.save();
     ctx.translate(screenPivotX, screenPivotY);
     ctx.scale(zScale, zScale);
@@ -1926,9 +1945,9 @@ export class BaristaEngine {
 
     ctx.restore();
 
-    // Crisp unzoomed close-up readout card beside the zoomed espresso stream & crema
+    // Crisp unzoomed close-up readout card positioned clearly outside the machine bounds
     if (zEase > 0.35) {
-      this.drawExtractionCloseupBadge(ctx, L, zEase);
+      this.drawExtractionCloseupBadge(ctx, L, zEase, safeTop, targetScreenY, isNarrow);
     }
 
     ctx.restore();
@@ -1937,7 +1956,10 @@ export class BaristaEngine {
   private drawExtractionCloseupBadge(
     ctx: CanvasRenderingContext2D,
     L: ReturnType<typeof this.getLayout>,
-    zEase: number
+    zEase: number,
+    safeTop: number,
+    machineCenterY: number,
+    isNarrow: boolean
   ): void {
     const bean = getBeanProfile(this.beanId);
     const t = this.shotElapsedReal;
@@ -1966,13 +1988,66 @@ export class BaristaEngine {
     }
 
     const cremaMm = this.computeLiveCremaMm(Math.round(t));
-    const cardW = Math.min(208, Math.max(166, L.w * 0.22));
-    const cardH = 122;
-    const cx = Math.min(L.w - cardW - 14, L.w * 0.62);
-    const cy = Math.max(92, L.h * 0.34);
 
     ctx.save();
     ctx.globalAlpha = alpha;
+
+    if (isNarrow) {
+      // Compact horizontal strip directly beneath top HUD — never covers gauges or cup on mobile
+      const cardW = Math.min(340, L.w - 24);
+      const cardH = 54;
+      const cx = (L.w - cardW) * 0.5;
+      const cy = safeTop + 4;
+
+      ctx.fillStyle = 'rgba(22, 14, 10, 0.94)';
+      ctx.strokeStyle = phaseColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cardW, cardH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = phaseColor;
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(phaseText, cx + 10, cy + 19);
+
+      ctx.fillStyle = '#c7b5a1';
+      ctx.font = '500 9.5px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`${bean.shortName} · ${phaseHint}`, cx + 10, cy + 35);
+
+      // Right-aligned crema swatch + mm readout
+      const sw = 16;
+      const sx = cx + cardW - 76;
+      ctx.fillStyle = bean.cremaColor;
+      ctx.beginPath();
+      ctx.roundRect(sx, cy + 13, sw, sw, 4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${cremaMm.toFixed(1)}mm`, sx + 22, cy + 25);
+
+      // Thin crema progress bar along bottom edge
+      const barW = cardW - 20;
+      ctx.fillStyle = '#2a1c14';
+      ctx.fillRect(cx + 10, cy + 43, barW, 4);
+      ctx.fillStyle = bean.cremaColor;
+      ctx.fillRect(cx + 10, cy + 43, barW * Math.max(0.08, Math.min(1, cremaMm / 8.5)), 4);
+
+      ctx.restore();
+      return;
+    }
+
+    const cardW = Math.min(208, Math.max(170, L.w * 0.20));
+    const cardH = 122;
+    const cx = Math.min(L.w - cardW - 18, Math.max(L.w * 0.62, L.w * 0.42 + 190));
+    const cy = Math.max(safeTop + 8, Math.min(L.h - cardH - 110, machineCenterY - cardH * 0.5));
+
     ctx.fillStyle = 'rgba(22, 14, 10, 0.92)';
     ctx.strokeStyle = phaseColor;
     ctx.lineWidth = 1.6;
