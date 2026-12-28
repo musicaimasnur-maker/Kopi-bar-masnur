@@ -1,0 +1,6 @@
+{
+  "name": "Kopi Piksel",
+  "description": "Game barista espresso retro 2D dengan efek suara 8-bit/16-bit sintetis Web Audio API tanpa file eksternal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
