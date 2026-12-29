@@ -102,6 +102,20 @@ export class BaristaEngine {
   private grindSize = 5.0; // 1.0 (Paling Halus) .. 10.0 (Paling Kasar)
   private extractZoom = 0; // 0 (full bar) .. 1 (close-up extraction view)
   private extractZoomEnabled = true;
+  // User-controlled 2-finger pinch-to-zoom & pan camera state
+  private userZoom = 1.0;
+  private userPanX = 0;
+  private userPanY = 0;
+  private activePointers: Map<number, { x: number; y: number }> = new Map();
+  private isPinching = false;
+  private pinchStartDist = 0;
+  private pinchStartZoom = 1.0;
+  private pinchStartMidX = 0;
+  private pinchStartMidY = 0;
+  private pinchStartPanX = 0;
+  private pinchStartPanY = 0;
+  private lastBgTapTime = 0;
+  private lastViewAdjusted = false;
   private prevShotNote: string | null = null;
   private showDiagnosis = false;
   private diagnosisRevealTimer = 0;
@@ -891,11 +905,80 @@ export class BaristaEngine {
     if (this.grindHeld) this.endGrind();
   }
 
-  public handleCanvasPointerDown(clientX: number, clientY: number): void {
-    if (this.mode !== 'PLAYING' || this.nextOrderDelay > 0 || this.showDiagnosis) return;
+  public isViewAdjusted(): boolean {
+    return (
+      Math.abs(this.userZoom - 1.0) > 0.03 ||
+      Math.hypot(this.userPanX, this.userPanY) > 6
+    );
+  }
+
+  public resetCameraView(): void {
+    this.userZoom = 1.0;
+    this.userPanX = 0;
+    this.userPanY = 0;
+    this.lastViewAdjusted = false;
+    this.emitHud();
+  }
+
+  private clampUserPan(): void {
+    const maxPanX = this.width * 0.65 * Math.max(0.45, this.userZoom);
+    const maxPanY = this.height * 0.55 * Math.max(0.45, this.userZoom);
+    this.userPanX = Math.max(-maxPanX, Math.min(maxPanX, this.userPanX));
+    this.userPanY = Math.max(-maxPanY, Math.min(maxPanY, this.userPanY));
+  }
+
+  private syncViewAdjustedHud(): void {
+    const adjusted = this.isViewAdjusted();
+    if (adjusted !== this.lastViewAdjusted) {
+      this.lastViewAdjusted = adjusted;
+      this.emitHud();
+    }
+  }
+
+  private getPinchMetrics() {
+    const pts = Array.from(this.activePointers.values());
+    const a = pts[0];
+    const b = pts[1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    return {
+      dist: Math.max(12, Math.hypot(dx, dy)),
+      midX: (a.x + b.x) * 0.5,
+      midY: (a.y + b.y) * 0.5,
+    };
+  }
+
+  public handleCanvasPointerDown(clientX: number, clientY: number, pointerId = 0): void {
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
+    this.activePointers.set(pointerId, { x, y });
+
+    // 2 fingers active -> enter pinch-to-zoom & pan mode (cancel accidental grinder hold)
+    if (this.activePointers.size >= 2) {
+      this.isPinching = true;
+      if (this.grindHeld) this.endGrind();
+      const { dist, midX, midY } = this.getPinchMetrics();
+      this.pinchStartDist = dist;
+      this.pinchStartZoom = this.userZoom;
+      this.pinchStartMidX = midX;
+      this.pinchStartMidY = midY;
+      this.pinchStartPanX = this.userPanX;
+      this.pinchStartPanY = this.userPanY;
+      return;
+    }
+
+    if (this.mode !== 'PLAYING' || this.nextOrderDelay > 0 || this.showDiagnosis) {
+      // Allow double-tap to reset camera on title screen too
+      if (this.mode === 'TITLE_MENU') {
+        const now = performance.now();
+        if (now - this.lastBgTapTime < 300 && this.isViewAdjusted()) {
+          this.resetCameraView();
+        }
+        this.lastBgTapTime = now;
+      }
+      return;
+    }
 
     for (const box of this.hitBoxes) {
       if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
@@ -910,10 +993,73 @@ export class BaristaEngine {
         return;
       }
     }
+
+    // Double-tap on empty background resets zoom & pan
+    const now = performance.now();
+    if (now - this.lastBgTapTime < 300 && this.isViewAdjusted()) {
+      this.resetCameraView();
+    }
+    this.lastBgTapTime = now;
   }
 
-  public handleCanvasPointerUp(): void {
-    this.handlePrimaryActionUp();
+  public handleCanvasPointerMove(clientX: number, clientY: number, pointerId = 0): void {
+    if (!this.activePointers.has(pointerId)) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    this.activePointers.set(pointerId, { x, y });
+
+    if (this.isPinching && this.activePointers.size >= 2) {
+      const { dist, midX, midY } = this.getPinchMetrics();
+      const rawZoom = this.pinchStartZoom * (dist / this.pinchStartDist);
+      const newZoom = Math.max(0.62, Math.min(2.8, rawZoom));
+      const zoomRatio = newZoom / this.pinchStartZoom;
+      const cx = this.width * 0.5;
+      const cy = this.height * 0.5;
+      const relStartX = this.pinchStartMidX - cx - this.pinchStartPanX;
+      const relStartY = this.pinchStartMidY - cy - this.pinchStartPanY;
+
+      this.userZoom = newZoom;
+      this.userPanX = midX - cx - relStartX * zoomRatio;
+      this.userPanY = midY - cy - relStartY * zoomRatio;
+      this.clampUserPan();
+      this.syncViewAdjustedHud();
+    }
+  }
+
+  public handleCanvasPointerUp(pointerId?: number): void {
+    if (typeof pointerId === 'number') {
+      this.activePointers.delete(pointerId);
+    } else {
+      this.activePointers.clear();
+    }
+
+    if (this.activePointers.size < 2) {
+      this.isPinching = false;
+    }
+    if (this.activePointers.size === 0) {
+      this.handlePrimaryActionUp();
+    }
+  }
+
+  public handleCanvasWheel(deltaY: number, clientX: number, clientY: number): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const factor = deltaY < 0 ? 1.1 : 0.91;
+    const prevZoom = this.userZoom;
+    const newZoom = Math.max(0.62, Math.min(2.8, prevZoom * factor));
+    const zoomRatio = newZoom / prevZoom;
+    const cx = this.width * 0.5;
+    const cy = this.height * 0.5;
+    const relX = x - cx - this.userPanX;
+    const relY = y - cy - this.userPanY;
+
+    this.userZoom = newZoom;
+    this.userPanX = x - cx - relX * zoomRatio;
+    this.userPanY = y - cy - relY * zoomRatio;
+    this.clampUserPan();
+    this.syncViewAdjustedHud();
   }
 
   private gradeDiff(diff: number, tolPerfect: number, tolGood: number): AccuracyGrade {
@@ -1734,6 +1880,7 @@ export class BaristaEngine {
       shotSeconds: scaledShotSec,
       extractZoomEnabled: this.extractZoomEnabled,
       extractZoomActive: this.extractZoom > 0.2,
+      viewAdjusted: this.isViewAdjusted(),
       milkTempC: this.milkTempC,
       milkFoamPct: this.milkFoamPct,
       steamMode: this.steamMode,
@@ -1841,8 +1988,19 @@ export class BaristaEngine {
     const screenPivotX = pivotX * (1 - zEase) + targetScreenX * zEase;
     const screenPivotY = pivotY * (1 - zEase) + targetScreenY * zEase;
 
-    const toScreenX = (wx: number) => (wx - pivotX) * zScale + screenPivotX;
-    const toScreenY = (wy: number) => (wy - pivotY) * zScale + screenPivotY;
+    const toScreenX = (wx: number) => {
+      const ax = (wx - pivotX) * zScale + screenPivotX;
+      return (ax - L.w * 0.5) * this.userZoom + L.w * 0.5 + this.userPanX;
+    };
+    const toScreenY = (wy: number) => {
+      const ay = (wy - pivotY) * zScale + screenPivotY;
+      return (ay - L.h * 0.5) * this.userZoom + L.h * 0.5 + this.userPanY;
+    };
+    const totalScale = zScale * this.userZoom;
+
+    // Seamless dark espresso base so 2-finger zoom-out (<1x) or panning never smears
+    ctx.fillStyle = '#1b120e';
+    ctx.fillRect(0, 0, L.w, L.h);
 
     ctx.save();
     if (this.shakeMag > 0.2) {
@@ -1851,8 +2009,11 @@ export class BaristaEngine {
       ctx.translate(sx, sy);
     }
 
-    // Apply smooth cinematic dolly zoom framing gauges, LCD, grouphead, espresso stream, cup & crema
+    // Apply user 2-finger pinch-to-zoom & pan composed over auto extraction zoom
     ctx.save();
+    ctx.translate(L.w * 0.5 + this.userPanX, L.h * 0.5 + this.userPanY);
+    ctx.scale(this.userZoom, this.userZoom);
+    ctx.translate(-L.w * 0.5, -L.h * 0.5);
     ctx.translate(screenPivotX, screenPivotY);
     ctx.scale(zScale, zScale);
     ctx.translate(-pivotX, -pivotY);
@@ -1926,8 +2087,8 @@ export class BaristaEngine {
       id: b.id,
       x: toScreenX(b.x),
       y: toScreenY(b.y),
-      w: b.w * zScale,
-      h: b.h * zScale,
+      w: b.w * totalScale,
+      h: b.h * totalScale,
     }));
 
     this.drawKnockBox(ctx, L);

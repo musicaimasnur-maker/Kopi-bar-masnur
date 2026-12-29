@@ -19,12 +19,11 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { RetroAudioEngine } from './audio/retroAudio';
-import { BEAN_PROFILES } from './game/beans';
 import { BaristaEngine } from './game/BaristaEngine';
-import { RECIPES } from './game/recipes';
-import type { BeanId, HudSnapshot } from './game/types';
+import type { HudSnapshot } from './game/types';
 import { TitleLockup } from './components/TitleLockup';
 import { DiagnosisModal } from './components/DiagnosisModal';
+import { RecipeCard } from './components/RecipeCard';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useAutoUpdate } from './hooks/useAutoUpdate';
@@ -140,130 +139,76 @@ export default function App() {
       {/* Isolated full-viewport game canvas */}
       <canvas
         ref={canvasRef}
-        onPointerDown={(e) => engineRef.current?.handleCanvasPointerDown(e.clientX, e.clientY)}
-        onPointerUp={() => engineRef.current?.handleCanvasPointerUp()}
-        onPointerCancel={() => engineRef.current?.handleCanvasPointerUp()}
-        onPointerLeave={() => engineRef.current?.handleCanvasPointerUp()}
+        onPointerDown={(e) => {
+          engineRef.current?.handleCanvasPointerDown(e.clientX, e.clientY, e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          engineRef.current?.handleCanvasPointerMove(e.clientX, e.clientY, e.pointerId);
+        }}
+        onPointerUp={(e) => {
+          engineRef.current?.handleCanvasPointerUp(e.pointerId);
+        }}
+        onPointerCancel={(e) => {
+          engineRef.current?.handleCanvasPointerUp(e.pointerId);
+        }}
+        onPointerLeave={(e) => {
+          engineRef.current?.handleCanvasPointerUp(e.pointerId);
+        }}
+        onWheel={(e) => {
+          engineRef.current?.handleCanvasWheel(e.deltaY, e.clientX, e.clientY);
+        }}
         className="block h-full w-full cursor-pointer touch-none"
         aria-label="Arena permainan barista Bar Coffe Masnur"
       />
 
-      {/* TOP HUD (Active Gameplay) */}
-      {mode === 'PLAYING' && hud && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2.5 p-2.5 sm:p-3.5">
-          {/* Left: Current Order / Practice Recipe Card */}
-          <div className="pointer-events-auto max-w-[330px] sm:max-w-[400px] rounded-md border border-[#5a3d2b] bg-[#211510]/92 px-3 py-2 shadow-lg">
-            <div className="flex items-center justify-between gap-3">
-              {hud.playMode === 'PRACTICE' ? (
-                <select
-                  value={hud.recipe.id}
-                  onChange={(e) => {
-                    engineRef.current?.selectPracticeRecipe(e.target.value);
-                    e.currentTarget.blur();
-                  }}
-                  className="max-w-[190px] sm:max-w-[220px] rounded border border-[#5a3d2b] bg-[#160f0b] px-2 py-0.5 text-xs sm:text-sm font-bold text-[#f5efe6] focus:border-[#f59e0b] focus:outline-none cursor-pointer"
-                  aria-label="Pilih resep latihan"
-                >
-                  {RECIPES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="text-sm font-bold text-[#f5efe6] whitespace-nowrap truncate">
-                  {hud.recipe.name}
-                </span>
-              )}
-              <span
-                className={`text-[11px] font-mono tabular-nums whitespace-nowrap shrink-0 ${
-                  hud.playMode === 'PRACTICE' ? 'text-[#6ee7b7]' : 'text-[#f59e0b]'
-                }`}
-              >
-                {hud.playMode === 'PRACTICE' ? 'Mode Latihan' : `Level ${hud.level}`}
-              </span>
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-[#d6c7b4] tabular-nums">
-              <span>
-                Dosis <strong className="font-mono text-[#f5efe6]">{hud.recipe.targetDose.toFixed(1)} g</strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                Hasil <strong className="font-mono text-[#f5efe6]">{hud.recipe.targetYield.toFixed(1)} g</strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              {hud.playMode === 'PRACTICE' ? (
-                <span>
-                  Target <strong className="font-mono text-[#6ee7b7]">{hud.recipe.targetShotSec} dtk</strong>
-                </span>
-              ) : (
-                <span>
-                  Sisa <strong className={`font-mono ${hud.patienceLeft < 8 ? 'text-[#f87171]' : 'text-[#6ee7b7]'}`}>
-                    {Math.ceil(hud.patienceLeft)} dtk
-                  </strong>
-                </span>
-              )}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#3b271b] pt-1.5">
-              <label htmlFor="bean-select" className="text-[10px] font-semibold text-[#c7b5a1] whitespace-nowrap">
-                Biji (Medium Roast)
-              </label>
-              <select
-                id="bean-select"
-                value={hud.beanId}
-                disabled={hud.isGrinding || hud.isPumping || hud.isSteaming}
-                onChange={(e) => {
-                  engineRef.current?.setBeanId(e.target.value as BeanId);
-                  e.currentTarget.blur();
-                }}
-                className="max-w-[185px] rounded border border-[#5a3d2b] bg-[#160f0b] px-1.5 py-0.5 text-[11px] font-semibold text-[#fde68a] focus:border-[#f59e0b] focus:outline-none disabled:opacity-50 cursor-pointer"
-                aria-label="Pilih varian biji kopi Medium Roast"
-              >
-                {BEAN_PROFILES.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.shortName} · Medium
-                  </option>
-                ))}
-              </select>
-            </div>
-            {hud.playMode === 'PRACTICE' && hud.prevShotNote && (
-              <div className="mt-1 border-t border-[#3b271b] pt-1 text-[10px] font-medium text-[#fde68a]">
-                {hud.prevShotNote}
-              </div>
-            )}
-          </div>
+      {/* Compact Reset View button shown only after user pinches/zooms/pans manually */}
+      {hud?.viewAdjusted && (
+        <button
+          type="button"
+          onClick={() => engineRef.current?.resetCameraView()}
+          className="retro-btn fixed right-3 bottom-3 z-20 inline-flex h-8 items-center gap-1.5 rounded border border-[#f59e0b]/70 bg-[#211510]/92 px-2.5 text-[11px] font-bold text-[#fde68a] shadow-lg hover:bg-[#36241a] cursor-pointer"
+          style={{ bottom: mode === 'PLAYING' ? '126px' : '54px' }}
+          title="Kembalikan ukuran & posisi layar ke normal"
+        >
+          <RotateCcw className="h-3 w-3 shrink-0" />
+          <span>Reset Layar</span>
+        </button>
+      )}
 
-          {/* Right: Score/Lives (Shift) or Practice Counter, Sound & Pause */}
-          <div className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 rounded-md border border-[#5a3d2b] bg-[#211510]/92 px-2.5 sm:px-3 py-1.5 sm:py-2 shadow-lg">
+      {/* TOP HUD (Active Gameplay) — Recipe/Practice card on right so chalkboard menu stays clear */}
+      {mode === 'PLAYING' && hud && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-2 sm:p-3">
+          {/* Left: Compact Score/Lives (Shift) or Practice Counter, Zoom, Sound & Pause */}
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-md border border-[#5a3d2b] bg-[#211510]/92 px-2 sm:px-2.5 py-1.5 shadow-lg">
             {hud.playMode === 'PRACTICE' ? (
-              <div className="flex items-center gap-3 text-xs tabular-nums pr-2 border-r border-[#462f21]">
+              <div className="flex items-center gap-2.5 text-[11px] sm:text-xs tabular-nums pr-1.5 border-r border-[#462f21]">
                 <div>
-                  <div className="text-[10px] text-[#b9a590] leading-none">Latihan</div>
-                  <div className="font-mono font-bold text-[#f5efe6] leading-tight">
+                  <div className="text-[9px] text-[#b9a590] leading-none">Latihan</div>
+                  <div className="font-mono font-bold text-[#f5efe6] leading-tight whitespace-nowrap">
                     {hud.cupsServed} cup
                   </div>
                 </div>
                 <div className="hidden sm:block">
-                  <div className="text-[10px] text-[#b9a590] leading-none">Ideal</div>
+                  <div className="text-[9px] text-[#b9a590] leading-none">Ideal</div>
                   <div className="font-mono font-bold text-[#6ee7b7] leading-tight">
                     {hud.cupsPerfect}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-3 text-xs sm:text-sm tabular-nums pr-2 border-r border-[#462f21]">
+              <div className="flex items-center gap-2 sm:gap-2.5 text-xs tabular-nums pr-1.5 border-r border-[#462f21]">
                 <div>
-                  <div className="text-[10px] text-[#b9a590] leading-none">Skor</div>
+                  <div className="text-[9px] text-[#b9a590] leading-none">Skor</div>
                   <div className="font-mono font-bold text-[#f5efe6] leading-tight">{hud.score}</div>
                 </div>
                 {hud.combo > 1 && (
                   <div>
-                    <div className="text-[10px] text-[#b9a590] leading-none">Kombo</div>
+                    <div className="text-[9px] text-[#b9a590] leading-none">Kombo</div>
                     <div className="font-mono font-bold text-[#f59e0b] leading-tight">x{hud.combo}</div>
                   </div>
                 )}
                 <div className="hidden sm:block">
-                  <div className="text-[10px] text-[#b9a590] leading-none">Target</div>
+                  <div className="text-[9px] text-[#b9a590] leading-none">Target</div>
                   <div className="font-mono font-bold text-[#f5efe6] leading-tight">
                     {hud.levelProgress}/{hud.levelGoal}
                   </div>
@@ -272,7 +217,7 @@ export default function App() {
                   {Array.from({ length: hud.maxLives }).map((_, i) => (
                     <Heart
                       key={i}
-                      className={`h-4 w-4 ${
+                      className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                         i < hud.lives ? 'fill-[#ef4444] text-[#ef4444]' : 'text-[#5b4335]'
                       }`}
                     />
@@ -285,7 +230,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => engineRef.current?.toggleExtractZoom()}
-                className={`retro-btn inline-flex h-9 items-center gap-1.5 rounded border px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`retro-btn inline-flex h-8 items-center gap-1 rounded border px-2 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                   hud.extractZoomEnabled
                     ? 'border-[#f59e0b] bg-[#3a2610] text-[#fde68a] hover:bg-[#4d3214]'
                     : 'border-[#5a3d2b] bg-[#36241a] text-[#f5efe6] hover:bg-[#473023]'
@@ -293,7 +238,7 @@ export default function App() {
                 title="Alihkan zoom dekat ekstraksi & tampilan lebar bar"
                 aria-label={hud.extractZoomEnabled ? 'Ganti ke tampilan lebar' : 'Aktifkan zoom ekstraksi'}
               >
-                {hud.extractZoomEnabled ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+                {hud.extractZoomEnabled ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
                 <span className="hidden md:inline">{hud.extractZoomEnabled ? 'Lebar' : 'Zoom'}</span>
               </button>
             )}
@@ -301,25 +246,35 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleMute}
-              className="retro-btn inline-flex h-9 items-center gap-1.5 rounded bg-[#36241a] px-2.5 text-xs font-semibold text-[#f5efe6] hover:bg-[#473023] whitespace-nowrap shrink-0 cursor-pointer"
+              className="retro-btn inline-flex h-8 items-center gap-1 rounded bg-[#36241a] px-2 text-[11px] font-semibold text-[#f5efe6] hover:bg-[#473023] whitespace-nowrap shrink-0 cursor-pointer"
               title={muted ? 'Aktifkan suara (M)' : 'Bisukan suara (M)'}
               aria-label={muted ? 'Aktifkan suara' : 'Bisukan suara'}
             >
-              {muted ? <VolumeX className="h-4 w-4 text-[#f87171]" /> : <Volume2 className="h-4 w-4 text-[#6ee7b7]" />}
+              {muted ? <VolumeX className="h-3.5 w-3.5 text-[#f87171]" /> : <Volume2 className="h-3.5 w-3.5 text-[#6ee7b7]" />}
               <span className="hidden md:inline">{muted ? 'Bisu' : 'Suara'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => engineRef.current?.pauseGame()}
-              className="retro-btn inline-flex h-9 items-center justify-center rounded bg-[#36241a] px-2.5 text-xs font-semibold text-[#f5efe6] hover:bg-[#473023] whitespace-nowrap shrink-0 cursor-pointer"
+              className="retro-btn inline-flex h-8 w-8 items-center justify-center rounded bg-[#36241a] text-xs font-semibold text-[#f5efe6] hover:bg-[#473023] shrink-0 cursor-pointer"
               title="Jeda permainan (Esc)"
               aria-label="Jeda permainan"
             >
-              <Pause className="h-4 w-4" />
+              <Pause className="h-3.5 w-3.5" />
             </button>
           </div>
+
         </div>
+      )}
+
+      {/* Draggable, scalable & collapsible Practice / Order Recipe Card */}
+      {mode === 'PLAYING' && hud && (
+        <RecipeCard
+          hud={hud}
+          onSelectRecipe={(recipeId) => engineRef.current?.selectPracticeRecipe(recipeId)}
+          onSelectBean={(beanId) => engineRef.current?.setBeanId(beanId)}
+        />
       )}
 
       {/* Compact feedback toast inside active playfield */}

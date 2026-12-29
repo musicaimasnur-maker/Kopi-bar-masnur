@@ -121,6 +121,7 @@ export interface HudSnapshot {
   shotSeconds: number;
   extractZoomEnabled: boolean;
   extractZoomActive: boolean;
+  viewAdjusted: boolean;
   milkTempC: number;
   milkFoamPct: number;
   steamMode: SteamMode;
