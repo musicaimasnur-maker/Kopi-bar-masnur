@@ -188,7 +188,7 @@ export class BaristaEngine {
     this.backdropImg.onload = () => {
       this.backdropLoaded = true;
     };
-    this.backdropImg.src = '/src/assets/images/cafe_bar_backdrop_1798460239492.jpg';
+    this.backdropImg.src = '/src/assets/images/cafe_bar_masnur_backdrop_1798522754578.jpg';
 
     for (let i = 0; i < 22; i++) {
       this.ambientMotes.push({

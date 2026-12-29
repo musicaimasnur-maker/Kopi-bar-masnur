@@ -588,63 +588,49 @@ export default function App() {
         </div>
       )}
 
-      {/* TITLE SCREEN OVERLAY — Clear unobstructed view of the entire espresso bar */}
+      {/* TITLE SCREEN OVERLAY — Compact left corner title so chalkboard menu & bar stay fully clear */}
       {mode === 'TITLE_MENU' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6">
-          {/* Sleek top bar: compact title on left, single primary Start CTA + sound controls on right */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#5a3d2b]/80 bg-[#1b120e]/82 px-4 py-2.5 shadow-xl">
-            <div className="flex items-center gap-4">
+        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-3.5">
+          {/* Two tiny floating corner badges — nothing covers the center chalkboard menu */}
+          <div className="flex items-start justify-between gap-2">
+            {/* Compact top-left title badge */}
+            <div className="pointer-events-auto inline-flex flex-col rounded-md border border-[#5a3d2b]/75 bg-[#1b120e]/80 px-2.5 py-1.5 shadow-lg">
               <TitleLockup />
               {hud && hud.bestScore > 0 && (
-                <span className="hidden md:inline text-xs font-medium text-[#d6c7b4] tabular-nums whitespace-nowrap">
-                  Skor terbaik · <strong className="font-mono text-[#f5efe6]">{hud.bestScore}</strong>
+                <span className="mt-0.5 text-[10px] font-medium text-[#d6c7b4] tabular-nums leading-none">
+                  Rekor: <strong className="font-mono text-[#fde68a]">{hud.bestScore}</strong>
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Compact top-right utility buttons */}
+            <div className="pointer-events-auto flex items-center gap-1.5">
               <PWAInstallButton />
               <button
                 type="button"
                 onClick={() => setShowSoundTest((v) => !v)}
-                className="retro-btn inline-flex h-10 items-center rounded border border-[#5a3d2b] bg-[#2a1a13] px-3 text-xs sm:text-sm font-semibold text-[#e7dacf] hover:bg-[#3b261c] whitespace-nowrap cursor-pointer"
+                className="retro-btn inline-flex h-8 items-center rounded border border-[#5a3d2b]/80 bg-[#1b120e]/82 px-2.5 text-[11px] font-semibold text-[#e7dacf] hover:bg-[#3b261c] whitespace-nowrap cursor-pointer"
               >
                 Uji Suara
               </button>
               <button
                 type="button"
                 onClick={handleToggleMute}
-                className="retro-btn inline-flex h-10 items-center gap-1.5 rounded border border-[#5a3d2b] bg-[#2a1a13] px-3 text-xs sm:text-sm font-semibold text-[#f5efe6] hover:bg-[#3b261c] whitespace-nowrap cursor-pointer"
+                className="retro-btn inline-flex h-8 w-8 items-center justify-center rounded border border-[#5a3d2b]/80 bg-[#1b120e]/82 text-[#f5efe6] hover:bg-[#3b261c] cursor-pointer"
                 aria-label={muted ? 'Aktifkan suara' : 'Bisukan suara'}
+                title={muted ? 'Aktifkan suara' : 'Bisukan suara'}
               >
                 {muted ? (
-                  <VolumeX className="h-4 w-4 text-[#f87171]" />
+                  <VolumeX className="h-3.5 w-3.5 text-[#f87171]" />
                 ) : (
-                  <Volume2 className="h-4 w-4 text-[#6ee7b7]" />
+                  <Volume2 className="h-3.5 w-3.5 text-[#6ee7b7]" />
                 )}
-                <span className="hidden sm:inline">{muted ? 'Bisu' : 'Suara'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.startPracticeGame()}
-                className="retro-btn inline-flex h-10 items-center gap-1.5 rounded border border-[#2f5c46] bg-[#13291d] px-3.5 text-xs sm:text-sm font-bold text-[#6ee7b7] hover:bg-[#1a3a29] shadow-md whitespace-nowrap cursor-pointer"
-              >
-                <GraduationCap className="h-4 w-4 shrink-0" />
-                <span>Mode Latihan</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => engineRef.current?.startNewGame('SHIFT')}
-                className="retro-btn inline-flex h-10 items-center gap-2 rounded bg-[#d97706] px-4 sm:px-5 text-xs sm:text-sm font-bold text-[#1a110d] hover:bg-[#f59e0b] shadow-md whitespace-nowrap cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current shrink-0" />
-                <span>Mulai Shift</span>
               </button>
             </div>
           </div>
 
-          {/* Bottom bar tucked beneath the wooden counter edge (never covers machines) */}
-          <div className="pointer-events-auto flex flex-col items-center gap-2.5 pb-1">
+          {/* Primary actions tucked neatly over the dark wooden lower counter (never covers chalkboard or machines) */}
+          <div className="pointer-events-auto flex flex-col items-center gap-2 pb-1">
             {showSoundTest && (
               <div className="flex flex-wrap items-center justify-center gap-2 rounded-md border border-[#5a3d2b] bg-[#1b120e]/92 px-3.5 py-2 shadow-lg">
                 <button
@@ -692,7 +678,26 @@ export default function App() {
               </div>
             )}
 
-            <div className="text-center text-xs sm:text-sm text-[#e7dacf]/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.startPracticeGame()}
+                className="retro-btn inline-flex h-9 items-center gap-1.5 rounded border border-[#2f5c46] bg-[#13291d]/95 px-4 text-xs sm:text-sm font-bold text-[#6ee7b7] hover:bg-[#1a3a29] shadow-lg whitespace-nowrap cursor-pointer"
+              >
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                <span>Mode Latihan</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.startNewGame('SHIFT')}
+                className="retro-btn inline-flex h-9 items-center gap-2 rounded bg-[#d97706] px-5 text-xs sm:text-sm font-bold text-[#1a110d] hover:bg-[#f59e0b] shadow-lg whitespace-nowrap cursor-pointer"
+              >
+                <Play className="h-4 w-4 fill-current shrink-0" />
+                <span>Mulai Shift</span>
+              </button>
+            </div>
+
+            <div className="text-center text-[11px] sm:text-xs text-[#e7dacf]/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
               1 Giling · 2 Tamp · 3 Purge · 4 Tara · 5 Pompa · 6 Steam · K Knock Box
             </div>
           </div>

@@ -17,10 +17,10 @@ export function PWAInstallButton() {
         onClick={() => {
           void install();
         }}
-        className="retro-btn inline-flex h-10 items-center gap-1.5 rounded border border-[#f59e0b]/70 bg-[#3a2610] px-3 text-xs sm:text-sm font-bold text-[#fde68a] hover:bg-[#4d3214] whitespace-nowrap cursor-pointer"
+        className="retro-btn inline-flex h-8 items-center gap-1.5 rounded border border-[#f59e0b]/70 bg-[#3a2610]/92 px-2.5 text-[11px] font-bold text-[#fde68a] hover:bg-[#4d3214] whitespace-nowrap cursor-pointer"
         title="Download & install Bar Coffe Masnur gratis ke perangkat Anda"
       >
-        <Download className="h-4 w-4 shrink-0" />
+        <Download className="h-3.5 w-3.5 shrink-0" />
         <span>Install</span>
       </button>
     );
@@ -32,9 +32,9 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="retro-btn inline-flex h-10 items-center gap-1.5 rounded border border-[#f59e0b]/70 bg-[#3a2610] px-3 text-xs sm:text-sm font-bold text-[#fde68a] hover:bg-[#4d3214] whitespace-nowrap cursor-pointer"
+          className="retro-btn inline-flex h-8 items-center gap-1.5 rounded border border-[#f59e0b]/70 bg-[#3a2610]/92 px-2.5 text-[11px] font-bold text-[#fde68a] hover:bg-[#4d3214] whitespace-nowrap cursor-pointer"
         >
-          <Download className="h-4 w-4 shrink-0" />
+          <Download className="h-3.5 w-3.5 shrink-0" />
           <span>Install</span>
         </button>
 

@@ -1,12 +1,12 @@
 export function TitleLockup() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2">
       <svg
-        width="38"
-        height="38"
+        width="22"
+        height="22"
         viewBox="0 0 16 16"
         aria-hidden="true"
-        className="shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+        className="shrink-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
         shapeRendering="crispEdges"
       >
         <rect x="5" y="1" width="1" height="2" fill="#f5efe6" opacity="0.85" />
@@ -26,7 +26,7 @@ export function TitleLockup() {
         <rect x="2" y="13" width="10" height="1" fill="#8f5d22" />
       </svg>
 
-      <h1 className="font-pixel text-base sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#f5efe6] leading-none whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+      <h1 className="font-pixel text-[11px] sm:text-sm font-bold tracking-tight text-[#f5efe6] leading-none whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
         BAR COFFE MASNUR
       </h1>
     </div>
